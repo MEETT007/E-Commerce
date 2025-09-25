@@ -1,0 +1,784 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+    <title>Aavkaar Grocery Mart</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Inter Font -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Font Awesome for Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        body { font-family: 'Inter', sans-serif; background: linear-gradient(135deg, #1f2937 0%, #374151 100%); }
+        .text-gradient { background-image: linear-gradient(to right,#10B981,#34D399); -webkit-background-clip:text; background-clip:text; color:transparent;}
+        .btn-primary { background-image: linear-gradient(to right,#10B981,#34D399); box-shadow:0 4px 14px 0 rgba(16,185,129,0.4); transition:all .3s; }
+        .btn-primary:hover{ box-shadow:0 6px 20px 0 rgba(16,185,129,0.6); transform:translateY(-2px); }
+        .card-shadow{ box-shadow:0 10px 15px -3px rgba(0,0,0,.1),0 4px 6px -2px rgba(0,0,0,.05); transition:all .3s; }
+        .card-shadow:hover{ box-shadow:0 20px 25px -5px rgba(0,0,0,.2),0 10px 10px -5px rgba(0,0,0,.1); }
+        .sr-only{ position:absolute; width:1px; height:1px; padding:0; margin:-1px; overflow:hidden; clip:rect(0,0,0,0); white-space:nowrap; border:0; }
+        body.modal-open{ overflow:hidden; }
+        #map { height: 100%; width: 100%; border-radius: 0.75rem; }
+    </style>
+</head>
+<body class="bg-gray-100 min-h-screen flex flex-col">
+
+<!-- Compact, Fixed Header -->
+<header class="bg-gray-800 shadow-lg sticky top-0 z-50">
+    <div class="container mx-auto px-4 py-4 flex flex-col md:flex-row justify-between items-center gap-4">
+        <!-- Site Title & Search -->
+        <div class="flex items-center space-x-4 w-full md:w-auto">
+            <h1 class="text-3xl font-bold text-white">Aavkaar Grocery Mart</h1>
+            <div class="relative flex-1 md:w-64">
+                <input type="search" id="productSearch" placeholder="Search for products..." class="w-full pl-10 pr-4 py-2 rounded-lg border border-gray-300 focus:outline-none focus:ring-2 focus:ring-green-500 shadow-sm" aria-label="Search products">
+                <i class="fas fa-search absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400" aria-hidden="true"></i>
+            </div>
+        </div>
+        <!-- User Info and Cart -->
+        <div class="flex items-center space-x-4 justify-end w-full md:w-auto">
+            <button id="userProfileButton" class="p-2 rounded-full hover:bg-white hover:bg-opacity-20 transition-colors" aria-controls="profileModal" aria-haspopup="dialog" aria-label="Open user profile">
+                <i class="fas fa-user-circle text-2xl" aria-hidden="true"></i>
+            </button>
+            <button id="cartButton" class="relative p-2 rounded-full hover:bg-white hover:bg-opacity-20 transition-colors" aria-controls="cartModal" aria-haspopup="dialog" aria-label="Open cart">
+                <i class="fas fa-shopping-cart text-2xl" aria-hidden="true"></i>
+                <span id="cartCount" class="absolute top-0 right-0 inline-flex items-center justify-center px-2 py-1 text-xs font-bold leading-none text-red-100 bg-red-600 rounded-full transform translate-x-1/2 -translate-y-1/2">0</span>
+            </button>
+        </div>
+    </div>
+</header>
+
+<!-- Map Section (now separate and scrollable) -->
+<section class="bg-gray-900 p-4 shadow-inner">
+    <div class="container mx-auto text-white flex flex-col sm:flex-row items-center justify-between space-y-2 sm:space-y-0">
+        <div id="mapContainer" class="w-full h-40 rounded-lg shadow-lg overflow-hidden">
+            <div id="map" class="h-full w-full"></div>
+        </div>
+        <div class="w-full sm:w-auto mt-4 sm:mt-0 sm:ml-4 text-center sm:text-left drop-shadow-md">
+            <p class="font-semibold text-lg">Your Location</p>
+            <p id="currentAddress" class="text-gray-300 text-sm"></p>
+            <p id="mapStatus" class="text-gray-400 text-xs mt-1">Fetching your location...</p>
+        </div>
+    </div>
+</section>
+
+<main id="main-container" class="container mx-auto px-4 py-8 flex-1">
+    <section id="product-list-section" class="main-section">
+        <h2 class="text-2xl md:text-3xl font-bold text-center mb-8 text-white">Fresh Groceries, Right to Your Door</h2>
+        <div id="productList" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6"></div>
+        <div id="loadingSpinner" class="flex justify-center items-center py-10 hidden"><div class="animate-spin rounded-full h-16 w-16 border-t-4 border-b-4 border-emerald-500"></div></div>
+    </section>
+
+    <!-- About Us Section -->
+    <section id="about-us-section" class="main-section hidden">
+        <div class="bg-white rounded-lg p-8 shadow-lg max-w-4xl mx-auto">
+            <h2 class="text-2xl md:text-3xl font-bold text-gray-800 mb-4 text-center">About Aavkaar Grocery Mart</h2>
+            <p class="text-gray-600 leading-relaxed mb-4">Aavkaar Grocery Mart is committed to providing the freshest, highest-quality groceries right to your doorstep. Founded on the principle of community and convenience, we source our products from local farmers and trusted suppliers to ensure you get the best of what nature has to offer. Our mission is to make healthy eating accessible and simple for everyone.</p>
+            <p class="text-gray-600 leading-relaxed">We believe in a transparent and customer-centric approach. From our easy-to-use website to our reliable delivery service, every step is designed with you in mind. Thank you for choosing us to be a part of your daily life.</p>
+        </div>
+    </section>
+
+    <!-- FAQs Section -->
+    <section id="faqs-section" class="main-section hidden">
+        <div class="bg-white rounded-lg p-8 shadow-lg max-w-4xl mx-auto">
+            <h2 class="text-2xl md:text-3xl font-bold text-gray-800 mb-6 text-center">Frequently Asked Questions</h2>
+            <div class="space-y-6">
+                <!-- FAQ 1 -->
+                <div>
+                    <h3 class="font-semibold text-lg text-gray-800">1. How do I place an order?</h3>
+                    <p class="text-gray-600 mt-2">Simply browse our products, add the items you want to your cart, and click the checkout button. You'll be prompted to enter your details if you haven't already. Your order will be placed instantly!</p>
+                </div>
+                <!-- FAQ 2 -->
+                <div>
+                    <h3 class="font-semibold text-lg text-gray-800">2. What are your delivery times?</h3>
+                    <p class="text-gray-600 mt-2">Our delivery times are estimated based on your cart's contents and current demand. You can find the exact ETA on the cart and checkout pages. We aim for the fastest and freshest delivery possible.</p>
+                </div>
+                <!-- FAQ 3 -->
+                <div>
+                    <h3 class="font-semibold text-lg text-gray-800">3. How can I contact customer support?</h3>
+                    <p class="text-gray-600 mt-2">You can reach out to us via the contact form on our website or by calling our support number. We are available during business hours to assist you with any queries.</p>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Contact Us Section -->
+    <section id="contact-us-section" class="main-section hidden">
+        <div class="bg-white rounded-lg p-8 shadow-lg max-w-4xl mx-auto">
+            <h2 class="text-2xl md:text-3xl font-bold text-gray-800 mb-6 text-center">Contact Us</h2>
+            <p class="text-gray-600 text-center mb-6">Have a question? We'd love to hear from you!</p>
+            <form class="space-y-4">
+                <div>
+                    <label for="contactName" class="block text-gray-700">Your Name</label>
+                    <input type="text" id="contactName" class="w-full px-4 py-2 mt-1 border rounded-lg focus:ring-2 focus:ring-emerald-500 focus:outline-none shadow-sm" placeholder="Your Name">
+                </div>
+                <div>
+                    <label for="contactEmail" class="block text-gray-700">Your Email</label>
+                    <input type="email" id="contactEmail" class="w-full px-4 py-2 mt-1 border rounded-lg focus:ring-2 focus:ring-emerald-500 focus:outline-none shadow-sm" placeholder="Your Email">
+                </div>
+                <div>
+                    <label for="contactMessage" class="block text-gray-700">Your Message</label>
+                    <textarea id="contactMessage" rows="4" class="w-full px-4 py-2 mt-1 border rounded-lg focus:ring-2 focus:ring-emerald-500 focus:outline-none shadow-sm" placeholder="Your Message"></textarea>
+                </div>
+                <div class="text-center">
+                    <button type="submit" class="btn-primary text-white font-bold py-3 px-8 rounded-lg">Send Message</button>
+                </div>
+            </form>
+        </div>
+    </section>
+</main>
+
+<!-- Product Detail Modal (acts like a page/modal) -->
+<div id="productDetailModal" class="fixed inset-0 bg-black bg-opacity-50 z-50 hidden flex items-center justify-center transition-opacity duration-300 ease-in-out opacity-0" role="dialog" aria-modal="true">
+    <div class="bg-gray-50 rounded-lg shadow-2xl m-4 md:m-8 lg:w-2/3 xl:w-1/2 p-6 transition-transform duration-300 ease-in-out scale-95 max-h-[90vh] overflow-y-auto">
+        <div class="flex flex-col md:flex-row gap-6">
+            <div class="md:w-1/2">
+                <img id="detailImage" src="" alt="" class="w-full h-64 object-cover rounded-lg" loading="lazy">
+            </div>
+            <div class="md:w-1/2 flex flex-col">
+                <div class="flex justify-between items-start">
+                    <h3 id="detailName" class="text-2xl font-bold text-gray-800"></h3>
+                    <button id="closeDetailButton" class="text-gray-500 hover:text-gray-700 text-3xl" aria-label="Close details">&times;</button>
+                </div>
+                <p id="detailUnitPrice" class="text-emerald-600 font-semibold mt-2"></p>
+                <p id="detailDescription" class="text-gray-600 mt-3">This is a fresh product sourced with care.</p>
+
+                <div class="mt-4">
+                    <label class="block text-gray-700">Quantity</label>
+                    <div class="inline-flex items-center mt-2">
+                        <button id="detailQtyMinus" class="w-9 h-9 rounded-full bg-gray-200 hover:bg-gray-300">-</button>
+                        <input id="detailQtyInput" type="number" min="1" value="1" class="w-20 text-center mx-2 px-2 py-1 border rounded" />
+                        <button id="detailQtyPlus" class="w-9 h-9 rounded-full bg-gray-200 hover:bg-gray-300">+</button>
+                    </div>
+                </div>
+
+                <div class="mt-4">
+                    <p id="detailEta" class="text-sm text-gray-600"></p>
+                </div>
+
+                <div class="mt-auto">
+                    <button id="detailAddToCart" class="w-full btn-primary text-white font-bold py-3 rounded-lg mt-6">Add to Cart</button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Cart, Profile, Checkout, Orders, Message modals -->
+<!-- Cart Modal -->
+<div id="cartModal" class="fixed inset-0 bg-black bg-opacity-50 z-50 hidden flex items-center justify-center transition-opacity duration-300 ease-in-out opacity-0" role="dialog" aria-modal="true">
+    <div class="bg-gray-50 rounded-lg shadow-2xl m-4 md:m-8 lg:w-1/3 xl:w-1/4 p-6 transition-transform duration-300 ease-in-out scale-95">
+        <div class="flex justify-between items-center mb-4">
+            <h3 id="cartTitle" class="text-2xl font-bold text-gray-800">Your Cart</h3>
+            <button id="closeCartButton" class="text-gray-500 hover:text-gray-700 text-3xl" aria-label="Close cart">&times;</button>
+        </div>
+        <div id="cartItems" class="max-h-72 overflow-y-auto pr-2"></div>
+        <div id="cartSummary" class="mt-4 pt-4 border-t border-gray-200">
+            <div class="flex justify-between items-center text-lg font-semibold text-gray-800 mb-2">
+                <span>Total:</span>
+                <span id="cartTotal">₹0.00</span>
+            </div>
+            <p id="cartEta" class="text-sm text-gray-600 mb-2"></p>
+            <button id="checkoutButton" class="w-full btn-primary text-white font-bold py-3 rounded-lg transition-colors">Checkout</button>
+        </div>
+    </div>
+</div>
+
+<!-- Profile Modal -->
+<div id="profileModal" class="fixed inset-0 bg-black bg-opacity-50 z-50 hidden flex items-center justify-center transition-opacity duration-300 ease-in-out opacity-0" role="dialog" aria-modal="true">
+    <div class="bg-gray-50 rounded-lg shadow-2xl m-4 md:m-8 lg:w-1/3 xl:w-1/4 p-6 transition-transform duration-300 ease-in-out scale-95 max-h-[90vh] overflow-y-auto">
+        <div class="flex flex-col items-center mb-6">
+            <i class="fas fa-user-circle text-6xl text-emerald-600 mb-2"></i>
+            <h3 id="profileTitle" class="text-2xl font-bold text-gray-800">Your Profile</h3>
+        </div>
+        <div class="space-y-4">
+            <!-- User Info -->
+            <div>
+                <label for="userName" class="block text-gray-700">User Name</label>
+                <input type="text" id="userName" placeholder="Enter your full name" class="w-full px-4 py-2 mt-1 border rounded-lg focus:ring-2 focus:ring-emerald-500 focus:outline-none shadow-sm">
+            </div>
+            <div>
+                <label for="userEmail" class="block text-gray-700">Email ID</label>
+                <input type="email" id="userEmail" placeholder="Enter your email" class="w-full px-4 py-2 mt-1 border rounded-lg focus:ring-2 focus:ring-emerald-500 focus:outline-none shadow-sm">
+            </div>
+            <div>
+                <label for="userMobile" class="block text-gray-700">Mobile Number</label>
+                <input type="tel" id="userMobile" placeholder="Enter your mobile number" class="w-full px-4 py-2 mt-1 border rounded-lg focus:ring-2 focus:ring-emerald-500 focus:outline-none shadow-sm">
+            </div>
+            <!-- Delivery Address -->
+            <div class="pt-4 border-t border-gray-200">
+                <h4 class="font-bold text-lg text-gray-800 mb-2">Delivery Address</h4>
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div>
+                        <label for="houseNumber" class="block text-gray-700">House / Flat No.</label>
+                        <input type="text" id="houseNumber" placeholder="House/Flat No." class="w-full px-4 py-2 mt-1 border rounded-lg focus:ring-2 focus:ring-emerald-500 focus:outline-none shadow-sm">
+                    </div>
+                    <div>
+                        <label for="apartmentName" class="block text-gray-700">Apartment / Building Name</label>
+                        <input type="text" id="apartmentName" placeholder="Apartment/Building Name" class="w-full px-4 py-2 mt-1 border rounded-lg focus:ring-2 focus:ring-emerald-500 focus:outline-none shadow-sm">
+                    </div>
+                    <div class="md:col-span-2">
+                        <label for="area" class="block text-gray-700">Area / Street / Locality</label>
+                        <input type="text" id="area" placeholder="Area/Street/Locality" class="w-full px-4 py-2 mt-1 border rounded-lg focus:ring-2 focus:ring-emerald-500 focus:outline-none shadow-sm">
+                    </div>
+                    <div>
+                        <label for="city" class="block text-gray-700">City</label>
+                        <input type="text" id="city" placeholder="City" class="w-full px-4 py-2 mt-1 border rounded-lg focus:ring-2 focus:ring-emerald-500 focus:outline-none shadow-sm">
+                    </div>
+                    <div>
+                        <label for="state" class="block text-gray-700">State</label>
+                        <input type="text" id="state" placeholder="State" class="w-full px-4 py-2 mt-1 border rounded-lg focus:ring-2 focus:ring-emerald-500 focus:outline-none shadow-sm">
+                    </div>
+                    <div class="md:col-span-2">
+                        <label for="pincode" class="block text-gray-700">Pincode</label>
+                        <input type="text" id="pincode" placeholder="Pincode" class="w-full px-4 py-2 mt-1 border rounded-lg focus:ring-2 focus:ring-emerald-500 focus:outline-none shadow-sm">
+                    </div>
+                </div>
+            </div>
+            <button id="saveProfileButton" class="w-full btn-primary text-white font-bold py-3 rounded-lg transition-colors">Save Profile</button>
+            <button id="myOrdersButton" class="w-full bg-gray-600 text-white font-bold py-3 rounded-lg hover:bg-gray-700 transition-colors mt-2">My Orders</button>
+        </div>
+        <button id="closeProfileButton" class="absolute top-4 right-4 text-gray-500 hover:text-gray-700 text-3xl" aria-label="Close profile">&times;</button>
+    </div>
+</div>
+
+<!-- Checkout Modal -->
+<div id="checkoutModal" class="fixed inset-0 bg-black bg-opacity-50 z-50 hidden flex items-center justify-center transition-opacity duration-300 ease-in-out opacity-0" role="dialog" aria-modal="true">
+    <div class="bg-gray-50 rounded-lg shadow-2xl m-4 md:m-8 lg:w-1/3 xl:w-1/4 p-6 transition-transform duration-300 ease-in-out scale-95 max-h-[90vh] overflow-y-auto">
+        <div class="flex justify-between items-center mb-4">
+            <h3 id="checkoutTitle" class="text-2xl font-bold text-gray-800">Confirm Order</h3>
+            <button id="closeCheckoutButton" class="text-gray-500 hover:text-gray-700 text-3xl" aria-label="Close checkout">&times;</button>
+        </div>
+        <div class="space-y-4">
+            <div id="checkoutSummary" class="border p-4 rounded-lg bg-gray-100 space-y-2"></div>
+            <div class="border p-4 rounded-lg bg-gray-100">
+                <h4 class="font-semibold text-gray-800 mb-2">Delivery Details</h4>
+                <p id="checkoutUserName" class="text-gray-600"></p>
+                <p id="checkoutUserContact" class="text-gray-600"></p>
+                <p id="checkoutUserAddress" class="text-gray-600"></p>
+                <p id="deliveryWarning" class="text-red-500 text-sm mt-2 hidden">Please update your profile with all required information before placing the order.</p>
+            </div>
+        </div>
+        <button id="placeOrderButton" class="w-full btn-primary text-white font-bold py-3 rounded-lg transition-colors mt-4">Place Order</button>
+    </div>
+</div>
+
+<!-- Orders Modal -->
+<div id="ordersModal" class="fixed inset-0 bg-black bg-opacity-50 z-50 hidden flex items-center justify-center transition-opacity duration-300 ease-in-out opacity-0" role="dialog" aria-modal="true">
+    <div class="bg-gray-50 rounded-lg shadow-2xl m-4 md:m-8 lg:w-1/2 p-6 transition-transform duration-300 ease-in-out scale-95 max-h-[80vh] overflow-y-auto">
+        <div class="flex justify-between items-center mb-4 sticky top-0 bg-gray-50">
+            <h3 id="ordersTitle" class="text-2xl font-bold text-gray-800">My Orders</h3>
+            <button id="closeOrdersButton" class="text-gray-500 hover:text-gray-700 text-3xl" aria-label="Close orders">&times;</button>
+        </div>
+        <div id="ordersList" class="space-y-4"></div>
+    </div>
+</div>
+
+<!-- Message Modal -->
+<div id="messageModal" class="fixed inset-0 bg-black bg-opacity-50 z-50 hidden flex items-center justify-center opacity-0 transition-opacity duration-300">
+    <div class="bg-gray-50 rounded-lg shadow-2xl p-8 max-w-sm w-full text-center">
+        <i id="messageIcon" class="text-4xl mb-4 text-emerald-500"></i>
+        <h4 id="messageTitle" class="text-2xl font-bold mb-2"></h4>
+        <p id="messageText" class="text-gray-600 mb-4"></p>
+        <button id="closeMessageButton" class="btn-primary text-white font-bold py-2 px-6 rounded-lg">OK</button>
+    </div>
+</div>
+
+<!-- Footer -->
+<footer class="bg-gray-900 text-gray-300 mt-auto py-8">
+    <div class="container mx-auto px-4 grid grid-cols-1 md:grid-cols-4 gap-8">
+        <!-- Brand & Location -->
+        <div>
+            <h4 class="text-lg font-bold text-white mb-4">Aavkaar Grocery Mart</h4>
+            <p class="mb-2">123 Grocery Lane, Ahmedabad, Gujarat, 380001</p>
+            <p class="mb-2">
+                <i class="fas fa-map-marker-alt mr-2 text-emerald-500"></i>
+                <a href="https://www.google.com/maps/search/?api=1&query=Aavkaar+Grocery+Mart+123+Grocery+Lane+Ahmedabad" target="_blank" class="hover:text-emerald-500 transition-colors">Get Directions</a>
+            </p>
+        </div>
+        <!-- Quick Links -->
+        <div>
+            <h4 class="text-lg font-bold text-white mb-4">Quick Links</h4>
+            <ul class="space-y-2">
+                <li><a href="#" data-section="product-list" class="page-link hover:text-emerald-500 transition-colors">Home</a></li>
+                <li><a href="#" data-section="about-us" class="page-link hover:text-emerald-500 transition-colors">About Us</a></li>
+                <li><a href="#" data-section="faqs" class="page-link hover:text-emerald-500 transition-colors">FAQs</a></li>
+                <li><a href="#" data-section="contact-us" class="page-link hover:text-emerald-500 transition-colors">Contact Us</a></li>
+            </ul>
+        </div>
+        <!-- Business Hours -->
+        <div>
+            <h4 class="text-lg font-bold text-white mb-4">Business Hours</h4>
+            <p class="text-sm">Monday - Friday: 9:00 AM - 9:00 PM</p>
+            <p class="text-sm">Saturday: 10:00 AM - 8:00 PM</p>
+            <p class="text-sm">Sunday: Closed</p>
+        </div>
+        <!-- Social Media -->
+        <div>
+            <h4 class="text-lg font-bold text-white mb-4">Follow Us</h4>
+            <div class="flex space-x-4">
+                <a href="https://facebook.com" target="_blank" class="text-2xl hover:text-emerald-500 transition-colors" aria-label="Facebook"><i class="fab fa-facebook-square"></i></a>
+                <a href="https://twitter.com" target="_blank" class="text-2xl hover:text-emerald-500 transition-colors" aria-label="Twitter"><i class="fab fa-twitter-square"></i></a>
+                <a href="https://instagram.com" target="_blank" class="text-2xl hover:text-emerald-500 transition-colors" aria-label="Instagram"><i class="fab fa-instagram-square"></i></a>
+                <a href="https://linkedin.com" target="_blank" class="text-2xl hover:text-emerald-500 transition-colors" aria-label="LinkedIn"><i class="fab fa-linkedin"></i></a>
+            </div>
+        </div>
+    </div>
+    <div class="text-center text-gray-500 text-sm mt-8">
+        &copy; 2023 Aavkaar Grocery Mart. All rights reserved.
+    </div>
+</footer>
+
+<!-- Google Maps API and Firebase SDKs -->
+<script src="https://maps.googleapis.com/maps/api/js?key=&callback=initMap" async defer></script>
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+import { getAuth, signInAnonymously, signInWithCustomToken, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+import { getFirestore, doc, setDoc, onSnapshot, collection, query, addDoc, serverTimestamp, orderBy } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+// Global map variable
+let map;
+
+// This function is required by the Google Maps API. It will be called after the API is loaded.
+window.initMap = function() {
+    const mapStatusEl = document.getElementById('mapStatus');
+    const mapContainer = document.getElementById('map');
+    const currentAddressEl = document.getElementById('currentAddress');
+    const storeLocation = { lat: 23.0225, lng: 72.5714 }; // Default to Ahmedabad, India
+    
+    // Check for user's geolocation
+    if (navigator.geolocation) {
+        navigator.geolocation.getCurrentPosition(
+            (position) => {
+                const userLocation = {
+                    lat: position.coords.latitude,
+                    lng: position.coords.longitude
+                };
+                map = new google.maps.Map(mapContainer, {
+                    center: userLocation,
+                    zoom: 15,
+                    disableDefaultUI: true
+                });
+                new google.maps.Marker({
+                    position: userLocation,
+                    map: map,
+                    title: "Your Location",
+                    animation: google.maps.Animation.DROP
+                });
+                mapStatusEl.textContent = "Location found.";
+
+                // Geocode to get address
+                const geocoder = new google.maps.Geocoder();
+                geocoder.geocode({ 'location': userLocation }, (results, status) => {
+                    if (status === 'OK' && results[0]) {
+                        currentAddressEl.textContent = results[0].formatted_address;
+                    } else {
+                        currentAddressEl.textContent = "Address not found.";
+                    }
+                });
+
+            },
+            (error) => {
+                // Handle geolocation error, use store location as fallback
+                console.error("Geolocation failed:", error);
+                mapStatusEl.textContent = "Could not find your location. Showing store location.";
+                currentAddressEl.textContent = "123 Grocery Lane, Ahmedabad";
+                map = new google.maps.Map(mapContainer, {
+                    center: storeLocation,
+                    zoom: 14,
+                    disableDefaultUI: true
+                });
+                new google.maps.Marker({
+                    position: storeLocation,
+                    map: map,
+                    title: "Aavkaar Grocery Mart",
+                    animation: google.maps.Animation.DROP
+                });
+            }
+        );
+    } else {
+        // Browser doesn't support Geolocation, use store location as fallback
+        mapStatusEl.textContent = "Geolocation not supported. Showing store location.";
+        currentAddressEl.textContent = "123 Grocery Lane, Ahmedabad";
+        map = new google.maps.Map(mapContainer, {
+            center: storeLocation,
+            zoom: 14,
+            disableDefaultUI: true
+        });
+        new google.maps.Marker({
+            position: storeLocation,
+            map: map,
+            title: "Aavkaar Grocery Mart",
+            animation: google.maps.Animation.DROP
+        });
+    }
+};
+
+(async () => {
+    const appId = typeof __app_id !== 'undefined' ? __app_id : 'default-app-id';
+    const firebaseConfig = typeof __firebase_config !== 'undefined' ? JSON.parse(__firebase_config) : {};
+    const initialAuthToken = typeof __initial_auth_token !== 'undefined' ? __initial_auth_token : null;
+
+    const app = initializeApp(firebaseConfig);
+    const db = getFirestore(app);
+    const auth = getAuth(app);
+
+    let currentUserId = null;
+    let unsubscribeCart = null, unsubscribeProfile = null, unsubscribeOrders = null;
+    let cartData = {};
+    let profileData = {};
+    let allOrders = [];
+
+    // Products now include description and prepTime (minutes)
+    const products = [
+        { id: 1, name: "Fresh Apples", price: 120, unit: "kg", image: "https://images.unsplash.com/photo-1579613832107-578d0f19c4d9?q=80&w=2940&auto=format&fit=crop", description: "Crisp, juicy apples perfect for snacking or baking.", prepTime: 10 },
+        { id: 2, name: "Bananas", price: 60, unit: "dozen", image: "https://images.unsplash.com/photo-1574226516801-443b71f54467?q=80&w=2940&auto=format&fit=crop", description: "Sweet ripe bananas, ideal for smoothies and breakfast.", prepTime: 5 },
+        { id: 3, name: "Organic Milk", price: 75, unit: "liter", image: "https://images.unsplash.com/photo-1563821731653-529a39f60a5e?q=80&w=2940&auto=format&fit=crop", description: "Fresh organic milk from local dairy farms.", prepTime: 8 },
+        { id: 4, name: "Whole Wheat Bread", price: 40, unit: "loaf", image: "https://images.unsplash.com/photo-1549414234-71d530184407?q=80&w=2940&auto=format&fit=crop", description: "Soft and healthy whole wheat bread, baked daily.", prepTime: 15 },
+        { id: 5, name: "Spinach", price: 30, unit: "bunch", image: "https://images.unsplash.com/photo-1519708709493-2a81878b472e?q=80&w=2940&auto=format&fit=crop", description: "Fresh green spinach, great for salads and cooking.", prepTime: 7 },
+        { id: 6, name: "Onions", price: 50, unit: "kg", image: "https://images.unsplash.com/photo-1587372252726-5b9678146313?q=80&w=2940&auto=format&fit=crop", description: "Strong-flavored onions that add depth to any dish.", prepTime: 6 },
+        { id: 7, name: "Tomatoes", price: 80, unit: "kg", image: "https://images.unsplash.com/photo-1578330104671-50e5025d5d85?q=80&w=2940&auto=format&fit=crop", description: "Juicy tomatoes, perfect for salads and sauces.", prepTime: 6 },
+        { id: 8, name: "Potatoes", price: 35, unit: "kg", image: "https://images.unsplash.com/photo-1570777174198-e737c37e96e0?q=80&w=2940&auto=format&fit=crop", description: "Starchy potatoes suitable for many recipes.", prepTime: 6 },
+    ];
+
+    // DOM refs
+    const productListEl = document.getElementById('productList');
+    const productDetailModal = document.getElementById('productDetailModal');
+    const detailImage = document.getElementById('detailImage');
+    const detailName = document.getElementById('detailName');
+    const detailUnitPrice = document.getElementById('detailUnitPrice');
+    const detailDescription = document.getElementById('detailDescription');
+    const detailQtyMinus = document.getElementById('detailQtyMinus');
+    const detailQtyPlus = document.getElementById('detailQtyPlus');
+    const detailQtyInput = document.getElementById('detailQtyInput');
+    const detailAddToCart = document.getElementById('detailAddToCart');
+    const detailEta = document.getElementById('detailEta');
+    const closeDetailButton = document.getElementById('closeDetailButton');
+
+    const cartButton = document.getElementById('cartButton');
+    const cartModal = document.getElementById('cartModal');
+    const closeCartButton = document.getElementById('closeCartButton');
+    const cartItemsEl = document.getElementById('cartItems');
+    const cartCountEl = document.getElementById('cartCount');
+    const cartTotalEl = document.getElementById('cartTotal');
+    const cartEtaEl = document.getElementById('cartEta');
+    const checkoutButton = document.getElementById('checkoutButton');
+    const messageModal = document.getElementById('messageModal');
+    const messageTitleEl = document.getElementById('messageTitle');
+    const messageTextEl = document.getElementById('messageText');
+    const messageIconEl = document.getElementById('messageIcon');
+    const closeMessageButton = document.getElementById('closeMessageButton');
+    const loadingSpinner = document.getElementById('loadingSpinner');
+    const productSearch = document.getElementById('productSearch');
+    const userProfileButton = document.getElementById('userProfileButton');
+    const profileModal = document.getElementById('profileModal');
+    const closeProfileButton = document.getElementById('closeProfileButton');
+    
+    // New profile fields DOM refs
+    const userNameInput = document.getElementById('userName');
+    const userEmailInput = document.getElementById('userEmail');
+    const userMobileInput = document.getElementById('userMobile');
+    const houseNumberInput = document.getElementById('houseNumber');
+    const apartmentNameInput = document.getElementById('apartmentName');
+    const areaInput = document.getElementById('area');
+    const cityInput = document.getElementById('city');
+    const stateInput = document.getElementById('state');
+    const pincodeInput = document.getElementById('pincode');
+    
+    const saveProfileButton = document.getElementById('saveProfileButton');
+    const checkoutModal = document.getElementById('checkoutModal');
+    const closeCheckoutButton = document.getElementById('closeCheckoutButton');
+    const checkoutSummaryEl = document.getElementById('checkoutSummary');
+    const checkoutUserNameEl = document.getElementById('checkoutUserName');
+    const checkoutUserContactEl = document.getElementById('checkoutUserContact');
+    const checkoutUserAddressEl = document.getElementById('checkoutUserAddress');
+    const deliveryWarning = document.getElementById('deliveryWarning');
+    const placeOrderButton = document.getElementById('placeOrderButton');
+    const myOrdersButton = document.getElementById('myOrdersButton');
+    const ordersModal = document.getElementById('ordersModal');
+    const closeOrdersButton = document.getElementById('closeOrdersButton');
+    const ordersListEl = document.getElementById('ordersList');
+
+    // Page navigation links
+    const pageLinks = document.querySelectorAll('.page-link');
+
+    const INR = new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 2 });
+
+    function openModal(modalEl) { document.body.classList.add('modal-open'); modalEl.classList.remove('hidden','opacity-0','scale-95'); modalEl.classList.add('flex','opacity-100','scale-100'); const first = modalEl.querySelector('input,button,textarea'); if(first) first.focus(); }
+    function closeModal(modalEl) { document.body.classList.remove('modal-open'); modalEl.classList.remove('flex','opacity-100','scale-100'); modalEl.classList.add('hidden','opacity-0','scale-95'); }
+    function showMessage(title,message,iconClass="fas fa-info-circle text-blue-500"){ messageTitleEl.textContent=title; messageTextEl.textContent=message; messageIconEl.className=iconClass; openModal(messageModal);} 
+    function hideMessage(){ closeModal(messageModal); }
+
+    // --- Page Navigation Function ---
+    function showPage(sectionId) {
+        document.querySelectorAll('.main-section').forEach(section => {
+            section.classList.add('hidden');
+        });
+        document.getElementById(sectionId).classList.remove('hidden');
+        // If showing product list, also render it
+        if (sectionId === 'product-list-section') {
+            renderProducts();
+        }
+    }
+
+    // --- DELIVERY ETA LOGIC ---
+    // Estimate: base 30 minutes + sum(product.prepTime * qty) + buffer 10-20 minutes depending on total items
+    function computeEtaRange(cartObj){
+        // returns {minMinutes, maxMinutes, minDate, maxDate, text}
+        const base = 30; // base minutes to pick & pack
+        let prep = 0;
+        let totalQty = 0;
+        Object.values(cartObj || {}).forEach(item => {
+            const product = products.find(p=>p.id===item.id);
+            if(product) prep += (product.prepTime || 5) * item.quantity;
+            totalQty += item.quantity;
+        });
+        const bufferMin = 10; // min buffer
+        const bufferMax = 25 + Math.floor(totalQty/3)*5; // more items slightly larger window
+        const minMinutes = base + prep + bufferMin; 
+        const maxMinutes = base + prep + bufferMax;
+        const now = new Date();
+        const minDate = new Date(now.getTime() + minMinutes*60000);
+        const maxDate = new Date(now.getTime() + maxMinutes*60000);
+        const text = `Estimated delivery: ${minMinutes}–${maxMinutes} mins (by ${minDate.toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'})} - ${maxDate.toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'})})`;
+        return { minMinutes, maxMinutes, minDate, maxDate, text };
+    }
+
+    // --- RENDERING PRODUCTS with qty selector & detail button ---
+    function renderProducts(filteredProducts = products){
+        loadingSpinner.classList.add('hidden');
+        productListEl.innerHTML = '';
+        if(!filteredProducts || filteredProducts.length===0){ productListEl.innerHTML = '<p class="text-center text-gray-500 col-span-full">No products found.</p>'; return; }
+
+        filteredProducts.forEach(product=>{
+            const card = document.createElement('div');
+            card.className = "bg-white rounded-xl card-shadow p-6 flex flex-col items-center text-center transition-all duration-300 hover:scale-105";
+            card.innerHTML = `
+                <img loading="lazy" src="${product.image}" alt="${product.name}" class="w-full h-40 object-cover rounded-lg mb-4 cursor-pointer" data-action="open-detail" data-id="${product.id}">
+                <h3 class="text-xl font-bold text-gray-800 mb-1 cursor-pointer" data-action="open-detail" data-id="${product.id}">${product.name}</h3>
+                <p class="text-emerald-600 font-semibold mb-3">${INR.format(product.price)} / ${product.unit}</p>
+                <div class="w-full flex items-center gap-2 mb-3">
+                    <button class="qty-minus w-9 h-9 rounded-full bg-gray-200 hover:bg-gray-300">-</button>
+                    <input type="number" min="1" value="1" class="qty-input w-20 text-center px-2 py-1 border rounded" data-id="${product.id}" aria-label="Quantity for ${product.name}">
+                    <button class="qty-plus w-9 h-9 rounded-full bg-gray-200 hover:bg-gray-300" data-id="${product.id}" aria-label="Increase quantity">+</button>
+                </div>
+                <div class="w-full flex gap-2">
+                    <button class="add-to-cart-btn w-1/2 btn-primary text-white font-bold py-2 rounded-lg" data-id="${product.id}">Add to Cart</button>
+                    <button class="view-detail-btn w-1/2 border border-gray-300 rounded-lg py-2" data-id="${product.id}">View</button>
+                </div>
+            `;
+            productListEl.appendChild(card);
+        });
+
+        // Delegated events
+        productListEl.removeEventListener('click', productListClickHandler);
+        productListEl.addEventListener('click', productListClickHandler);
+        productListEl.removeEventListener('input', productListInputHandler);
+        productListEl.addEventListener('input', productListInputHandler);
+    }
+
+    function productListInputHandler(e){
+        const input = e.target.closest('.qty-input');
+        if(!input) return;
+        const id = parseInt(input.dataset.id,10);
+        let val = parseInt(input.value,10);
+        if(Number.isNaN(val) || val<1){ val = 1; input.value = 1; }
+    }
+
+    function productListClickHandler(e){
+        const minus = e.target.closest('.qty-minus');
+        if(minus){ const id = parseInt(minus.dataset.id,10); const inp = document.querySelector(`.qty-input[data-id='${id}']`); inp.value = Math.max(1, parseInt(inp.value||'1')-1); return; }
+        const plus = e.target.closest('.qty-plus');
+        if(plus){ const id = parseInt(plus.dataset.id,10); const inp = document.querySelector(`.qty-input[data-id='${id}']`); inp.value = Math.max(1, parseInt(inp.value||'1')+1); return; }
+        const addBtn = e.target.closest('.add-to-cart-btn');
+        if(addBtn){ const id = parseInt(addBtn.dataset.id,10); const qty = parseInt(document.querySelector(`.qty-input[data-id='${id}']`).value,10) || 1; addToCart(id, qty); return; }
+        const viewBtn = e.target.closest('.view-detail-btn') || e.target.closest('[data-action="open-detail"]');
+        if(viewBtn){ const id = parseInt(viewBtn.dataset.id,10); openProductDetail(id); return; }
+    }
+
+    // --- PRODUCT DETAIL modal handlers ---
+    let currentDetailProductId = null;
+    function openProductDetail(productId){
+        const p = products.find(x=>x.id===productId);
+        if(!p) return;
+        currentDetailProductId = productId;
+        detailImage.src = p.image; detailImage.alt = p.name;
+        detailName.textContent = p.name; detailUnitPrice.textContent = `${INR.format(p.price)} / ${p.unit}`;
+        detailDescription.textContent = p.description || '';
+        detailQtyInput.value = 1;
+        detailEta.textContent = computeEtaRange(cartData).text; // show current cart ETA as reference
+        openModal(productDetailModal);
+    }
+    detailQtyMinus.addEventListener('click', ()=>{ detailQtyInput.value = Math.max(1, parseInt(detailQtyInput.value||'1')-1); });
+    detailQtyPlus.addEventListener('click', ()=>{ detailQtyInput.value = Math.max(1, parseInt(detailQtyInput.value||'1')+1); });
+    closeDetailButton.addEventListener('click', ()=> closeModal(productDetailModal));
+    detailAddToCart.addEventListener('click', ()=>{
+        const qty = Math.max(1, parseInt(detailQtyInput.value||'1'));
+        if(currentDetailProductId) addToCart(currentDetailProductId, qty);
+        closeModal(productDetailModal);
+    });
+
+    // --- CART operations (quantity-aware) ---
+    function addToCart(productId, quantity=1){
+        const prod = products.find(p=>p.id===productId); if(!prod) return;
+        if(cartData[productId]) cartData[productId].quantity += quantity; else cartData[productId] = { id: productId, quantity };
+        saveCartToFirestore();
+    }
+    function increaseQuantity(productId){ if(cartData[productId]) { cartData[productId].quantity += 1; saveCartToFirestore(); } }
+    function decreaseQuantity(productId){ if(cartData[productId]) { cartData[productId].quantity -= 1; if(cartData[productId].quantity<=0) delete cartData[productId]; saveCartToFirestore(); } }
+    function removeFromCart(productId){ if(cartData[productId]){ delete cartData[productId]; saveCartToFirestore(); } }
+
+    // Renders cart with per-item qty controls
+    function renderCart(){
+        cartItemsEl.innerHTML = '';
+        let total=0; const keys = Object.keys(cartData||{});
+        if(keys.length===0){ cartItemsEl.innerHTML = '<p class="text-gray-500 text-center py-4">Your cart is empty.</p>'; cartCountEl.textContent = 0; checkoutButton.disabled=true; cartTotalEl.textContent = INR.format(0); cartEtaEl.textContent = ''; return; }
+        checkoutButton.disabled=false; let totalItems=0;
+        keys.forEach(k=>{ const item = cartData[k]; const product = products.find(p=>p.id===item.id); if(!product) return; const itemTotal = product.price * item.quantity; total += itemTotal; totalItems += item.quantity;
+            const el = document.createElement('div'); el.className = 'flex items-center space-x-4 p-3 bg-gray-100 rounded-lg mb-2'; el.innerHTML = `
+                <img loading="lazy" src="${product.image}" alt="${product.name}" class="w-14 h-14 object-cover rounded-md">
+                <div class="flex-1">
+                    <h4 class="font-semibold text-gray-800">${product.name}</h4>
+                    <p class="text-sm text-gray-500">${INR.format(product.price)} / ${product.unit}</p>
+                </div>
+                <div class="flex items-center gap-2">
+                    <button data-id="${product.id}" class="cart-decr w-8 h-8 rounded-full bg-gray-200 hover:bg-gray-300">-</button>
+                    <span class="font-bold">${item.quantity}</span>
+                    <button data-id="${product.id}" class="cart-incr w-8 h-8 rounded-full bg-gray-200 hover:bg-gray-300">+</button>
+                </div>
+                <span class="font-bold text-emerald-600">${INR.format(itemTotal)}</span>
+                <button data-id="${product.id}" class="cart-remove text-red-500 ml-2"><i class="fas fa-trash"></i></button>
+            `; cartItemsEl.appendChild(el);
+        });
+        cartTotalEl.textContent = INR.format(total); cartCountEl.textContent = Object.values(cartData).reduce((s,it)=>s+it.quantity,0);
+        const eta = computeEtaRange(cartData); cartEtaEl.textContent = eta.text;
+        cartItemsEl.removeEventListener('click', cartItemsClickHandler); cartItemsEl.addEventListener('click', cartItemsClickHandler);
+    }
+    function cartItemsClickHandler(e){ const inc = e.target.closest('.cart-incr'); if(inc){ increaseQuantity(parseInt(inc.dataset.id,10)); return; } const dec = e.target.closest('.cart-decr'); if(dec){ decreaseQuantity(parseInt(dec.dataset.id,10)); return; } const rem = e.target.closest('.cart-remove'); if(rem){ removeFromCart(parseInt(rem.dataset.id,10)); return; } }
+
+    // Firestore persistence
+    async function saveCartToFirestore(){
+        if(!currentUserId){ renderCart(); return; }
+        try{ const cartRef = doc(db, `/artifacts/${appId}/users/${currentUserId}/carts`, 'myCart'); await setDoc(cartRef, { items: JSON.stringify(cartData), updatedAt: serverTimestamp() }, { merge:true }); renderCart(); }
+        catch(e){ console.error('Error saving cart',e); showMessage('Error','Could not save cart.'); }
+    }
+
+    async function saveProfileToFirestore(){ if(!currentUserId) return; try{ const profileRef = doc(db, `/artifacts/${appId}/users/${currentUserId}/profileData`, 'userProfile'); await setDoc(profileRef, { 
+        name: userNameInput.value.trim(), 
+        email: userEmailInput.value.trim(),
+        mobileNumber: userMobileInput.value.trim(),
+        address: {
+            houseNumber: houseNumberInput.value.trim(),
+            apartmentName: apartmentNameInput.value.trim(),
+            area: areaInput.value.trim(),
+            city: cityInput.value.trim(),
+            state: stateInput.value.trim(),
+            pincode: pincodeInput.value.trim(),
+        },
+        updatedAt: serverTimestamp() 
+    }, { merge:true }); showMessage('Profile Saved','Your profile has been updated.','fas fa-check-circle text-emerald-500'); } catch(e){ console.error(e); showMessage('Error','Could not save profile.'); } }
+
+    async function placeOrder(){ if(!currentUserId){ showMessage('Authentication Error','Sign-in required.'); return; } if(!cartData||Object.keys(cartData).length===0){ showMessage('Cart Empty','Add items first.'); return; } 
+        // Check for all required profile fields
+        const requiredFields = [profileData.name, profileData.email, profileData.mobileNumber, profileData.address?.houseNumber, profileData.address?.area, profileData.address?.city, profileData.address?.state, profileData.address?.pincode];
+        if (requiredFields.some(field => !field)) {
+            showMessage('Missing Info', 'Please update your profile with all required information before placing the order.', 'fas fa-exclamation-triangle text-red-500');
+            return;
+        }
+
+        try{ const ordersRef = collection(db, `/artifacts/${appId}/users/${currentUserId}/orders`); const newOrderRef = await addDoc(ordersRef, { 
+            items: cartData, total: Object.values(cartData).reduce((sum,it)=>{ const p=products.find(x=>x.id===it.id); return sum + (p?p.price*it.quantity:0); },0), 
+            userProfile: profileData,
+            status:'Pending', createdAt: serverTimestamp() }); cartData = {}; await saveCartToFirestore(); closeModal(checkoutModal); showMessage('Order Placed!', `Your order #${newOrderRef.id.slice(0,8)} has been placed.`, 'fas fa-check-circle text-emerald-500'); } catch(e){ console.error(e); showMessage('Error','Could not place order.'); } }
+
+    async function updateOrderStatus(orderId,newStatus){ if(!currentUserId) return; try{ const orderRef = doc(db, `/artifacts/${appId}/users/${currentUserId}/orders`, orderId); await setDoc(orderRef, { status:newStatus, updatedAt: serverTimestamp() }, { merge:true }); showMessage('Status Updated', `Order ${orderId.slice(0,8)} -> ${newStatus}`,'fas fa-check-circle text-emerald-500'); } catch(e){ console.error(e); showMessage('Error','Could not update order status.'); } }
+
+    // Render checkout with ETA and full details
+    function renderCheckout(){ const keys = Object.keys(cartData||{}); if(keys.length===0){ showMessage('Cart Empty','Add items before checkout.'); return; } let total=0; let html=''; keys.forEach(k=>{ const it = cartData[k]; const p = products.find(x=>x.id===it.id); if(!p) return; const subtotal = p.price * it.quantity; total += subtotal; html += `<div class="flex justify-between items-center text-sm"><span>${p.name} x ${it.quantity}</span><span class="font-bold">${INR.format(subtotal)}</span></div>`; }); html += `<div class="flex justify-between items-center text-lg font-bold mt-2 pt-2 border-t border-gray-200"><span>Grand Total:</span><span>${INR.format(total)}</span></div>`; checkoutSummaryEl.innerHTML = html; 
+        
+        // Display detailed contact and address info
+        checkoutUserNameEl.innerHTML = `<span class="font-semibold">Name:</span> ${profileData.name || 'Not set'}`;
+        checkoutUserContactEl.innerHTML = `<span class="font-semibold">Contact:</span> ${profileData.email || 'N/A'} | ${profileData.mobileNumber || 'N/A'}`;
+        const address = profileData.address;
+        if(address) {
+            checkoutUserAddressEl.innerHTML = `<span class="font-semibold">Address:</span> ${address.houseNumber || ''} ${address.apartmentName || ''}, ${address.area || ''}, ${address.city || ''}, ${address.state || ''} - ${address.pincode || ''}`;
+        } else {
+            checkoutUserAddressEl.textContent = 'Address: Not set';
+        }
+
+        // Show/hide delivery warning
+        const requiredFields = [profileData.name, profileData.email, profileData.mobileNumber, profileData.address?.houseNumber, profileData.address?.area, profileData.address?.city, profileData.address?.state, profileData.address?.pincode];
+        if (requiredFields.some(field => !field)) {
+            deliveryWarning.classList.remove('hidden'); 
+            placeOrderButton.disabled = true; 
+            placeOrderButton.classList.add('opacity-50','cursor-not-allowed'); 
+        } else {
+            deliveryWarning.classList.add('hidden'); 
+            placeOrderButton.disabled = false; 
+            placeOrderButton.classList.remove('opacity-50','cursor-not-allowed');
+        }
+        openModal(checkoutModal);
+    }
+
+    // Orders rendering
+    function renderOrders(){ ordersListEl.innerHTML=''; if(!allOrders||allOrders.length===0){ ordersListEl.innerHTML='<p class="text-center text-gray-500 py-4">You have not placed any orders yet.</p>'; openModal(ordersModal); return; } allOrders.forEach(order=>{ let orderDate='—'; try{ if(order.createdAt && order.createdAt.toDate) orderDate = order.createdAt.toDate().toLocaleString(); else if(order.createdAt && order.createdAt.seconds) orderDate = new Date(order.createdAt.seconds*1000).toLocaleString(); }catch(e){} const orderTotal = Object.values(order.items||{}).reduce((s,it)=>{ const p = products.find(x=>x.id===it.id); return s + (p?p.price*it.quantity:0); },0); let itemsHTML=''; Object.values(order.items||{}).forEach(it=>{ const p = products.find(x=>x.id===it.id); if(p) itemsHTML += `<p class="text-sm text-gray-600">${p.name} x ${it.quantity}</p>`; }); const orderEl = document.createElement('div'); orderEl.className = 'bg-white rounded-lg shadow-lg p-6'; orderEl.innerHTML = `
+            <div class="flex justify-between items-center mb-2"><span class="font-bold text-lg">Order ID: <span class="font-normal text-sm">${order.id.slice(0,8)}...</span></span><span class="text-sm text-gray-500">${orderDate}</span></div>
+            <p class="text-sm font-semibold">Status: <span class="font-normal text-emerald-600">${order.status}</span></p>
+            <p class="text-sm font-semibold">Total: <span class="font-normal">${INR.format(orderTotal)}</span></p>
+            <div class="mt-2 p-2 bg-gray-100 rounded-lg"><h4 class="font-semibold text-sm mb-1">Items:</h4>${itemsHTML}</div>
+            <button data-order-id="${order.id}" data-status="${order.status}" class="update-status-btn mt-4 w-full btn-primary text-white font-bold py-2 rounded-lg transition-colors text-sm">Simulate Delivery</button>
+        `; ordersListEl.appendChild(orderEl); }); ordersListEl.removeEventListener('click', ordersClickHandler); ordersListEl.addEventListener('click', ordersClickHandler); openModal(ordersModal); }
+    function ordersClickHandler(e){ const btn = e.target.closest('.update-status-btn'); if(!btn) return; const id = btn.dataset.orderId; const cur = btn.dataset.status; const next = cur==='Pending'?'Shipped':'Delivered'; if(cur!=='Delivered') updateOrderStatus(id,next); else showMessage('Order Already Delivered','This order has already been delivered.'); }
+
+    // Event listeners
+    cartButton.addEventListener('click', ()=>{ renderCart(); openModal(cartModal); }); closeCartButton.addEventListener('click', ()=> closeModal(cartModal)); closeMessageButton.addEventListener('click', hideMessage); closeProfileButton.addEventListener('click', ()=> closeModal(profileModal)); closeCheckoutButton.addEventListener('click', ()=> closeModal(checkoutModal)); closeOrdersButton.addEventListener('click', ()=> closeModal(ordersModal)); userProfileButton.addEventListener('click', ()=> openModal(profileModal)); saveProfileButton.addEventListener('click', saveProfileToFirestore); myOrdersButton.addEventListener('click', ()=>{ closeModal(profileModal); renderOrders(); }); checkoutButton.addEventListener('click', ()=>{ closeModal(cartModal); renderCheckout(); }); placeOrderButton.addEventListener('click', placeOrder);
+
+    // Escape key closes modals
+    document.addEventListener('keydown', (e)=>{ if(e.key==='Escape'){ [productDetailModal, cartModal, profileModal, checkoutModal, ordersModal, messageModal].forEach(m=>{ if(!m.classList.contains('hidden')) closeModal(m); }); } });
+
+    // Debounced search
+    let searchTimer=null; productSearch.addEventListener('input', (e)=>{ clearTimeout(searchTimer); searchTimer = setTimeout(()=>{ const term = e.target.value.trim().toLowerCase(); const filtered = products.filter(p=>p.name.toLowerCase().includes(term)); renderProducts(filtered); }, 180); });
+
+    // Page navigation event listener
+    pageLinks.forEach(link => {
+        link.addEventListener('click', (e) => {
+            e.preventDefault();
+            const sectionId = e.target.dataset.section + '-section';
+            showPage(sectionId);
+            document.getElementById('main-container').scrollIntoView({ behavior: 'smooth' });
+        });
+    });
+
+    // Auth & Firestore listeners (same as previous, adapted)
+    onAuthStateChanged(auth, async (user)=>{
+        if(user){ currentUserId = user.uid; if(unsubscribeCart) unsubscribeCart(); if(unsubscribeProfile) unsubscribeProfile(); if(unsubscribeOrders) unsubscribeOrders();
+            const profileRef = doc(db, `/artifacts/${appId}/users/${currentUserId}/profileData`, 'userProfile'); unsubscribeProfile = onSnapshot(profileRef, (docSnap)=>{ if(docSnap.exists()){ profileData = docSnap.data(); 
+                userNameInput.value = profileData.name||''; 
+                userEmailInput.value = profileData.email||'';
+                userMobileInput.value = profileData.mobileNumber||'';
+                if (profileData.address) {
+                    houseNumberInput.value = profileData.address.houseNumber || '';
+                    apartmentNameInput.value = profileData.address.apartmentName || '';
+                    areaInput.value = profileData.address.area || '';
+                    cityInput.value = profileData.address.city || '';
+                    stateInput.value = profileData.address.state || '';
+                    pincodeInput.value = profileData.address.pincode || '';
+                }
+                 } else { profileData = {}; userNameInput.value=''; userEmailInput.value=''; userMobileInput.value=''; houseNumberInput.value=''; apartmentNameInput.value=''; areaInput.value=''; cityInput.value=''; stateInput.value=''; pincodeInput.value=''; } }, (err)=>console.error('profile listener',err));
+
+            const cartRef = doc(db, `/artifacts/${appId}/users/${currentUserId}/carts`, 'myCart'); unsubscribeCart = onSnapshot(cartRef, (docSnap)=>{ if(docSnap.exists() && docSnap.data().items){ try{ cartData = JSON.parse(docSnap.data().items); } catch(e){ console.error('parse cart',e); cartData = {}; } } else cartData = {}; renderCart(); }, (err)=>console.error('cart listener',err));
+
+            const ordersRef = collection(db, `/artifacts/${appId}/users/${currentUserId}/orders`); const ordersQuery = query(ordersRef, orderBy('createdAt','desc')); unsubscribeOrders = onSnapshot(ordersQuery, (qSnap)=>{ allOrders = []; qSnap.forEach(d=> allOrders.push({ id: d.id, ...d.data() })); if(!ordersModal.classList.contains('hidden')) renderOrders(); }, (err)=>console.error('orders listener',err));
+        } else {
+            try{ if(initialAuthToken) await signInWithCustomToken(auth, initialAuthToken); else await signInAnonymously(auth); } catch(e){ console.error('signin',e); showMessage('Authentication Error','Could not sign you in.'); }
+        }
+    });
+
+    // Initial render
+    loadingSpinner.classList.remove('hidden'); renderProducts();
+})();
+</script>
+</body>
+</html>
